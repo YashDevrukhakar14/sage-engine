@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { io } from "socket.io-client";
 import { clamp } from "../utils/formatters";
+import { getTopEndpointHotspots, RollingEventWindow } from "./rollingEventWindow";
 
 const BRIDGE_URL = import.meta.env.VITE_BRIDGE_URL || "http://localhost:6006";
 const INITIAL_SERIES = Array.from({ length: 20 }, (_, idx) => ({ tick: idx + 1, rps: 0 }));
@@ -62,13 +63,6 @@ function normalizeThreatClass(event, statusCode) {
   return "human";
 }
 
-function dominantThreatClass(classCounts) {
-  return Object.entries(classCounts).reduce((best, current) => {
-    if (current[1] > best[1]) return current;
-    return best;
-  }, ["human", 0])[0];
-}
-
 export function useLiveTelemetry() {
   const [metrics, setMetrics] = useState({
     totalRequests: 0,
@@ -105,7 +99,10 @@ export function useLiveTelemetry() {
   const confidenceSamplesRef = useRef([]);
 
   const tickRef = useRef(20);
-  const eventTimesRef = useRef([]);
+  const eventWindowRef = useRef(null);
+  if (eventWindowRef.current === null) {
+    eventWindowRef.current = new RollingEventWindow(5000);
+  }
   const endpointSetRef = useRef(new Set());
   const endpointStatsRef = useRef(new Map());
   const ipSessionDepthRef = useRef(new Map());
@@ -142,9 +139,8 @@ export function useLiveTelemetry() {
         block: prev.block + (action === "block" ? 1 : 0),
       }));
 
-      eventTimesRef.current.push(Date.now());
-      eventTimesRef.current = eventTimesRef.current.filter((t) => Date.now() - t <= 5000);
-      const rps = Number((eventTimesRef.current.length / 5).toFixed(1));
+      const recentEventCount = eventWindowRef.current.add(performance.now());
+      const rps = Number((recentEventCount / 5).toFixed(1));
 
       tickRef.current += 1;
       setVelocitySeries((prev) => [...prev.slice(1), { tick: tickRef.current, rps }]);
@@ -249,16 +245,6 @@ export function useLiveTelemetry() {
       currentEndpoint.classCounts[threatClass] += 1;
       endpointStatsRef.current.set(endpoint, currentEndpoint);
 
-      const topEndpoints = Array.from(endpointStatsRef.current.entries())
-        .map(([path, stats]) => ({
-          path,
-          hits: stats.total,
-          dominantClass: dominantThreatClass(stats.classCounts),
-        }))
-        .sort((a, b) => b.hits - a.hits)
-        .slice(0, 5);
-      setEndpointHotspots(topEndpoints);
-
       confidenceSamplesRef.current.push(score);
       confidenceSamplesRef.current = confidenceSamplesRef.current.slice(-12);
       const avgConfidence =
@@ -306,6 +292,15 @@ export function useLiveTelemetry() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       setMetrics((prev) => ({ ...prev, uptimeSeconds: prev.uptimeSeconds + 1 }));
+      const nextHotspots = getTopEndpointHotspots(endpointStatsRef.current);
+      setEndpointHotspots((current) => {
+        const unchanged = current.length === nextHotspots.length
+          && current.every((item, index) => {
+            const next = nextHotspots[index];
+            return item.path === next.path && item.hits === next.hits && item.dominantClass === next.dominantClass;
+          });
+        return unchanged ? current : nextHotspots;
+      });
     }, 1000);
 
     return () => window.clearInterval(timer);
