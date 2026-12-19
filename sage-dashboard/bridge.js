@@ -5,6 +5,7 @@ const { Kafka, CompressionTypes, CompressionCodecs } = require('kafkajs');
 const SnappyCodec = require('kafkajs-snappy');
 const cors = require('cors');
 const net = require('net');
+const { checkHttp } = require('./health-probes');
 
 CompressionCodecs[CompressionTypes.Snappy] = SnappyCodec;
 
@@ -58,20 +59,6 @@ function checkPort(host, port, timeoutMs = 900) {
     socket.once('error', () => finish(false));
     socket.connect(port, host);
   });
-}
-
-async function checkHttp(url) {
-  const startedAt = Date.now();
-
-  try {
-    const response = await fetch(url, { method: 'GET' });
-    return {
-      ok: response.status < 500,
-      latencyMs: Date.now() - startedAt,
-    };
-  } catch {
-    return { ok: false, latencyMs: Date.now() - startedAt };
-  }
 }
 
 function toStatus(ok, degraded = false) {
