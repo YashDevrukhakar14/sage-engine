@@ -1,3 +1,7 @@
+import asyncio
+import threading
+
+import numpy as np
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -66,3 +70,32 @@ async def test_prediction_does_not_expose_internal_model_errors(monkeypatch, val
     assert error.value.status_code == 500
     assert error.value.detail == "Inference failed"
     assert "private model path" not in error.value.detail
+
+
+@pytest.mark.asyncio
+async def test_model_inference_does_not_block_the_event_loop(monkeypatch, valid_telemetry):
+    started = threading.Event()
+    release = threading.Event()
+
+    class BlockingModel:
+        def predict_proba(self, _features):
+            started.set()
+            if not release.wait(timeout=1):
+                raise RuntimeError("test timed out waiting for release")
+            return np.array([[0.8, 0.2]])
+
+    monkeypatch.setattr(main, "PROD_MODEL", BlockingModel())
+    monkeypatch.setattr(main, "SHADOW_MODEL", None)
+    monkeypatch.setattr(main, "EXTRA_SHADOWS", [])
+
+    prediction = asyncio.create_task(main.predict_anomaly(GatewayTelemetry(**valid_telemetry)))
+    assert await asyncio.to_thread(started.wait, 1)
+
+    try:
+        await asyncio.wait_for(asyncio.sleep(0.01), timeout=0.1)
+        assert not prediction.done()
+    finally:
+        release.set()
+
+    result = await prediction
+    assert result.bot_probability == 0.2

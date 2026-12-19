@@ -8,6 +8,7 @@ import pandas as pd
 from contextlib import asynccontextmanager
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
 from pydantic import BaseModel, Field, FiniteFloat
+from starlette.concurrency import run_in_threadpool
 from typing import Optional, List, Dict, Any
 import pickle
 import json
@@ -311,7 +312,7 @@ async def predict_anomaly(data: GatewayTelemetry):
         X_prod = pd.DataFrame([prod_vector], columns=PROD_FEATURE_MAP)
 
         prod_start = time.perf_counter()
-        prod_probs = PROD_MODEL.predict_proba(X_prod)[0].tolist()
+        prod_probs = (await run_in_threadpool(PROD_MODEL.predict_proba, X_prod))[0].tolist()
         prod_processing_time = time.perf_counter() - prod_start
         INFERENCE_LATENCY.observe(prod_processing_time)
         
@@ -339,7 +340,7 @@ async def predict_anomaly(data: GatewayTelemetry):
                 shadow_start = time.perf_counter()
                 shadow_vector = [getattr(data, feat, 0.0) for feat in SHADOW_FEATURE_MAP]
                 X_shadow = pd.DataFrame([shadow_vector], columns=SHADOW_FEATURE_MAP)
-                shadow_probs = SHADOW_MODEL.predict_proba(X_shadow)[0].tolist()
+                shadow_probs = (await run_in_threadpool(SHADOW_MODEL.predict_proba, X_shadow))[0].tolist()
                 shadow_processing_time = (time.perf_counter() - shadow_start) * 1000.0
                 shadow_bot_prob = float(shadow_probs[1])
                 shadow_is_bot = shadow_bot_prob >= SHADOW_CONFIDENCE_THRESHOLD
@@ -360,7 +361,7 @@ async def predict_anomaly(data: GatewayTelemetry):
             try:
                 t0 = time.perf_counter()
                 X = pd.DataFrame([[getattr(data, feat, 0.0) for feat in sh["features"]]], columns=sh["features"])
-                p = float(sh["model"].predict_proba(X)[0][1])
+                p = float((await run_in_threadpool(sh["model"].predict_proba, X))[0][1])
                 r.update(status="ok", bot_probability=round(p, 6), is_bot=bool(p >= sh["threshold"]),
                          processing_time_ms=round((time.perf_counter() - t0) * 1000.0, 3))
             except Exception as e:
