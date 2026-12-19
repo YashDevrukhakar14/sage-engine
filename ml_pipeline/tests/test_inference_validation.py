@@ -1,4 +1,6 @@
 import asyncio
+from pathlib import Path
+import sys
 import threading
 
 import numpy as np
@@ -6,8 +8,10 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from ml_pipeline.inference_service import main
-from ml_pipeline.inference_service.main import GatewayTelemetry
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "inference_service"))
+import main
+
+GatewayTelemetry = main.GatewayTelemetry
 
 
 @pytest.fixture
