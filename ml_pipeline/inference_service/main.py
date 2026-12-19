@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from contextlib import asynccontextmanager
 from prometheus_client import Counter, Histogram, generate_latest, CONTENT_TYPE_LATEST
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat
 from typing import Optional, List, Dict, Any
 import pickle
 import json
@@ -64,16 +64,22 @@ SHADOW_MODEL_META: Dict[str, Any] = {
 # Schemas
 class GatewayTelemetry(BaseModel):
     session_id: str
-    gateway_timestamp_ms: float = 0.0
-    SAGE_Session_Depth: float = Field(..., description="Total non-static requests")
-    SAGE_Temporal_Variance: float = Field(..., description="Flow IAT Std / Mean")
-    SAGE_Request_Velocity: float = Field(..., description="Flow Pkts/s")
-    SAGE_Behavioral_Diversity: float = Field(..., description="Path Shannon Entropy")
-    SAGE_Endpoint_Concentration: float = Field(..., description="Top endpoint visits / total non-static")
-    SAGE_Cart_Ratio: float = Field(..., description="Cart+checkout hits / total hits")
-    SAGE_Asset_Skip_Ratio: float = Field(1.0, description="1 - (static hits / total hits)")
-    SAGE_NonStatic_Navigation_Gap: float = Field(0.0, description="Median gap between non-static requests")
-    SAGE_NonStatic_Long_Gap_Ratio: float = Field(0.0, description="Ratio of non-static gaps >= 500ms")
+    gateway_timestamp_ms: FiniteFloat = 0.0
+    SAGE_Session_Depth: FiniteFloat = Field(..., ge=0, description="Total non-static requests")
+    SAGE_Temporal_Variance: FiniteFloat = Field(..., ge=0, description="Flow IAT Std / Mean")
+    SAGE_Request_Velocity: FiniteFloat = Field(..., ge=0, description="Flow Pkts/s")
+    SAGE_Behavioral_Diversity: FiniteFloat = Field(..., ge=0, description="Path Shannon Entropy")
+    SAGE_Endpoint_Concentration: FiniteFloat = Field(
+        ..., ge=0, le=1, description="Top endpoint visits / total non-static"
+    )
+    SAGE_Cart_Ratio: FiniteFloat = Field(..., ge=0, le=1, description="Cart+checkout hits / total hits")
+    SAGE_Asset_Skip_Ratio: FiniteFloat = Field(1.0, ge=0, le=1, description="1 - (static hits / total hits)")
+    SAGE_NonStatic_Navigation_Gap: FiniteFloat = Field(
+        0.0, ge=0, description="Median gap between non-static requests"
+    )
+    SAGE_NonStatic_Long_Gap_Ratio: FiniteFloat = Field(
+        0.0, ge=0, le=1, description="Ratio of non-static gaps >= 500ms"
+    )
 
 class InferenceResult(BaseModel):
     session_id: str
