@@ -1,6 +1,8 @@
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
+from ml_pipeline.inference_service import main
 from ml_pipeline.inference_service.main import GatewayTelemetry
 
 
@@ -46,3 +48,21 @@ def test_telemetry_accepts_valid_boundary_ratios(valid_telemetry):
 
     assert telemetry.SAGE_Endpoint_Concentration == 1
     assert telemetry.SAGE_Asset_Skip_Ratio == 1
+
+
+@pytest.mark.asyncio
+async def test_prediction_does_not_expose_internal_model_errors(monkeypatch, valid_telemetry):
+    class BrokenModel:
+        def predict_proba(self, _features):
+            raise RuntimeError("private model path")
+
+    monkeypatch.setattr(main, "PROD_MODEL", BrokenModel())
+    monkeypatch.setattr(main, "SHADOW_MODEL", None)
+    monkeypatch.setattr(main, "EXTRA_SHADOWS", [])
+
+    with pytest.raises(HTTPException) as error:
+        await main.predict_anomaly(GatewayTelemetry(**valid_telemetry))
+
+    assert error.value.status_code == 500
+    assert error.value.detail == "Inference failed"
+    assert "private model path" not in error.value.detail

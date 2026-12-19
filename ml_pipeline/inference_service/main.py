@@ -1,4 +1,5 @@
 from fastapi import FastAPI, HTTPException, Response
+import logging
 import joblib
 import os
 import time
@@ -11,6 +12,8 @@ from typing import Optional, List, Dict, Any
 import pickle
 import json
 import hashlib
+
+logger = logging.getLogger(__name__)
 
 # Observability: Prometheus Metrics
 REQUESTS_TOTAL = Counter('sage_inference_requests_total', 'Total prediction requests received')
@@ -388,9 +391,8 @@ async def predict_anomaly(data: GatewayTelemetry):
         )
 
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("ML inference failed")
+        raise HTTPException(status_code=500, detail="Inference failed") from e
 
 @app.get("/metrics")
 async def get_metrics():
