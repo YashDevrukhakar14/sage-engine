@@ -8,6 +8,17 @@ on:
   workflow_dispatch:
 
 jobs:
+  docker-config:
+    name: Docker Configuration
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configuration
+        run: docker compose -f infra/docker-compose.yml config --quiet
+
   gateway-tests:
     name: Java Gateway Suite
     runs-on: ubuntu-latest
