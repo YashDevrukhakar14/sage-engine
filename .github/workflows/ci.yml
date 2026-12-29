@@ -102,16 +102,22 @@ jobs:
           ruff check ml_pipeline --exit-zero
 
       - name: Verify Frozen Model & Contract Integrity
-        # Models, contracts and datasets must stay byte-identical to tag v2-frozen-models-v6. The scoring-path
+        # Models, contracts and datasets must stay byte-identical to the frozen v6 baseline commit.
+        # The historical tag exists in the local development clone but is not published to origin;
+        # pin the commit directly rather than relying on a missing remote tag. The scoring-path
         # source files (inference service, gateway filter, Redis telemetry service, application.yaml) were
         # deliberately revised after that tag (multi-shadow scoring, failure cooldown, atomic decision cache);
         # they are listed below for information, and campaign runs pin them by container hash at run time.
         run: |
           python - <<'PY'
           import hashlib, json, subprocess, sys
-          TAG = "v2-frozen-models-v6"
-          show = lambda p: subprocess.run(["git", "show", f"{TAG}:{p}"], capture_output=True, check=True).stdout
-          manifest = json.loads(show("ml_pipeline/models/frozen_models_manifest.json"))
+          BASELINE = "8f79cf6e53bb8ea6c1afb8b4230554c6906014ed"
+          show = lambda p: subprocess.run(["git", "show", f"{BASELINE}:{p}"], capture_output=True, check=True).stdout
+          baseline_manifest = show("ml_pipeline/models/frozen_models_manifest.json")
+          manifest_path = "ml_pipeline/models/frozen_models_manifest.json"
+          if open(manifest_path, "rb").read() != baseline_manifest:
+              sys.exit(f"FROZEN MANIFEST CHANGED from baseline {BASELINE}")
+          manifest = json.loads(baseline_manifest)
           bad, revised = [], []
           for path, expected in manifest["frozen_files"].items():
               disk = open(path, "rb").read()
@@ -121,7 +127,7 @@ jobs:
                   continue
               if hashlib.sha256(disk).hexdigest() != expected or disk != show(path):
                   bad.append(path)
-          print(f"checked {len(manifest['frozen_files'])} frozen files against {TAG}")
+          print(f"checked {len(manifest['frozen_files'])} frozen files against {BASELINE}")
           print("scoring-path files revised since the tag (informational):", *revised, sep="\n  ")
           if bad:
               sys.exit("FROZEN ARTEFACT CHANGED: " + ", ".join(bad))
