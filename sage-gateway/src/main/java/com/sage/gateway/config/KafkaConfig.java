@@ -22,11 +22,14 @@ public class KafkaConfig {
     @org.springframework.beans.factory.annotation.Value("${spring.kafka.bootstrap-servers:localhost:9092}")
     private String bootstrapServers;
 
+    @org.springframework.beans.factory.annotation.Value("${sage.kafka.topic-replication-factor:1}")
+    private int topicReplicationFactor = 1;
+
     @Bean
     public NewTopic gatewayTelemetryTopic() {
         return TopicBuilder.name("gateway-telemetry")
                 .partitions(3)
-                .replicas(1)
+                .replicas(topicReplicationFactor)
                 .build();
     }
 

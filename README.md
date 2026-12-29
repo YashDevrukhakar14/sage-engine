@@ -18,6 +18,7 @@ Rather than relying on brittle client fingerprints, IP blacklists, or User-Agent
 6. [Getting Started & Local Deployment](#6-getting-started--local-deployment)
 7. [Running Validations & Evaluations](#7-running-validations--evaluations)
 8. [Governance & Auditing](#8-governance--auditing)
+9. [Kafka delivery guarantees](docs/KAFKA_DELIVERY.md)
 
 ---
 
@@ -59,6 +60,10 @@ Incoming HTTP Request
 | **Monitoring & Observability** | Prometheus, Grafana |
 | **Testing & Traffic Generation** | Locust, Puppeteer Stealth, Playwright, Python ThreadPool Harness |
 | **CI** | GitHub Actions (Java + Python tests, model integrity check) |
+
+Kafka producer guarantees, topic replication configuration, and the explicit
+single-broker local limitation are documented in
+[`docs/KAFKA_DELIVERY.md`](docs/KAFKA_DELIVERY.md).
 
 ---
 

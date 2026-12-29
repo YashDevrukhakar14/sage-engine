@@ -41,6 +41,9 @@ spring:
         compression.type: snappy
 
 sage:
+  kafka:
+    topic-replication-factor: ${SAGE_KAFKA_TOPIC_REPLICATION_FACTOR:1}
+
   enforcement:
     enabled: false
   ml:
