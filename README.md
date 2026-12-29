@@ -4,7 +4,7 @@
 
 Rather than relying on brittle client fingerprints, IP blacklists, or User-Agent rules that are trivially bypassed by modern attackers, SAGE classifies traffic **purely through session-level behavioral and macro-timing features** using a binary XGBoost classifier.
 
-[![CI](https://github.com/ayushcodes27/sage-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/ayushcodes27/sage-engine/actions/workflows/ci.yml)
+[![CI](https://github.com/YashDevrukhakar14/sage-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/YashDevrukhakar14/sage-engine/actions/workflows/ci.yml)
 
 ---
 
@@ -18,6 +18,7 @@ Rather than relying on brittle client fingerprints, IP blacklists, or User-Agent
 6. [Getting Started & Local Deployment](#6-getting-started--local-deployment)
 7. [Running Validations & Evaluations](#7-running-validations--evaluations)
 8. [Governance & Auditing](#8-governance--auditing)
+9. [Kafka delivery guarantees](docs/KAFKA_DELIVERY.md)
 
 ---
 
@@ -59,6 +60,10 @@ Incoming HTTP Request
 | **Monitoring & Observability** | Prometheus, Grafana |
 | **Testing & Traffic Generation** | Locust, Puppeteer Stealth, Playwright, Python ThreadPool Harness |
 | **CI** | GitHub Actions (Java + Python tests, model integrity check) |
+
+Kafka producer guarantees, topic replication configuration, and the explicit
+single-broker local limitation are documented in
+[`docs/KAFKA_DELIVERY.md`](docs/KAFKA_DELIVERY.md).
 
 ---
 
@@ -140,7 +145,7 @@ SAGE V2 enforces a strict scientific principle: **if pre-registered safety gates
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/ayushcodes27/sage-engine.git
+git clone https://github.com/YashDevrukhakar14/sage-engine.git
 cd sage-engine
 
 # 2. Start the full SAGE infrastructure stack

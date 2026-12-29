@@ -22,11 +22,14 @@ public class KafkaConfig {
     @org.springframework.beans.factory.annotation.Value("${spring.kafka.bootstrap-servers:localhost:9092}")
     private String bootstrapServers;
 
+    @org.springframework.beans.factory.annotation.Value("${sage.kafka.topic-replication-factor:1}")
+    private int topicReplicationFactor = 1;
+
     @Bean
     public NewTopic gatewayTelemetryTopic() {
         return TopicBuilder.name("gateway-telemetry")
                 .partitions(3)
-                .replicas(1)
+                .replicas(topicReplicationFactor)
                 .build();
     }
 
@@ -36,7 +39,11 @@ public class KafkaConfig {
         configProps.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
 
         // PERFORMANCE TUNING:
-        configProps.put(ProducerConfig.ACKS_CONFIG, "1");
+        configProps.put(ProducerConfig.ACKS_CONFIG, "all");
+        configProps.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
+        configProps.put(ProducerConfig.RETRIES_CONFIG, 5);
+        configProps.put(ProducerConfig.DELIVERY_TIMEOUT_MS_CONFIG, 30000);
+        configProps.put(ProducerConfig.REQUEST_TIMEOUT_MS_CONFIG, 5000);
         configProps.put(ProducerConfig.LINGER_MS_CONFIG, 10);
         configProps.put(ProducerConfig.BATCH_SIZE_CONFIG, 16384);
 
