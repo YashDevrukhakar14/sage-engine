@@ -70,22 +70,42 @@ SAGE separates **infrastructure capacity protection** from **behavioral bot clas
 
 ![SAGE V2 Architecture](archi_sage.png)
 
-```text
-Incoming HTTP Request
-       |
-       +---> Tier 1: Generic Token-Bucket Rate Limiter     [Capacity Protection — Redis Lua]
-       |
-       +---> Tier 2: Fast-Path Filter (Temporary Bans)     [Enforcement Memory]
-       |
-       +---> Sliding-Window Telemetry (Redis Hash)         [Up to 50 non-static req / 5 min]
-       |
-       +---> ML Inference Service (FastAPI + XGBoost)      [Sole Classification Authority]
-       |           |
-       |           +---> prod_sage_binary_7feat            (7 features — baseline)
-       |           +---> shadow_eclog_timing_8feat         (8 features + macro-timing)
-       |           +---> extra shadow (Campaign C): v7 prefix 8-feat
-       |
-       +---> Kafka Telemetry Topic (gateway-telemetry) ---> Grafana / Prometheus / React UI
+```mermaid
+flowchart LR
+    Client["HTTP Client"] -->|"HTTP :8083"| GW["SAGE Gateway (Java 21 + Virtual Threads)"]
+    GW -->|"Tier 1: Lua Token Bucket + Ban Cache"| Redis[("Redis 7")]
+    GW -->|"Proxy Request"| Target["Mock E-Commerce Target (:3030)"]
+    GW -->|"Async POST /predict (>20 non-static req, >3s)"| ML["ML Inference Service (FastAPI + XGBoost :8000)"]
+    ML -->|"prod_sage_binary_7feat + shadow_eclog_timing_8feat + extra shadow"| ML
+    GW -->|"Telemetry Events"| Kafka["Kafka (gateway-telemetry)"]
+    Kafka --> Bridge["Socket.IO Bridge (:6006)"] --> UI["React SOC UI (:5173)"]
+    Prom["Prometheus (:9091)"] -->|"Scrape /actuator/prometheus & /metrics"| GW
+    Prom -->|"Scrape /metrics"| ML
+    Graf["Grafana (:5050)"] -->|"PromQL"| Prom
+```
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant GW as SAGE Gateway
+    participant R as Redis 7
+    participant ML as FastAPI + XGBoost
+    participant K as Kafka (gateway-telemetry)
+
+    Client->>GW: HTTP Request
+    GW->>R: Eval Lua token-bucket & temporary ban check
+    alt Rate limit or active ban exceeded
+        GW-->>Client: 429 / 403 (if ENFORCEMENT_ENABLED=true)
+    else Allowed
+        GW->>R: Update sliding-window session hash (<= 50 req / 5 min)
+        GW-->>Client: Proxy response from Target
+        opt Session > 20 non-static req and > 3s elapsed
+            GW->>ML: Async POST /predict (9 behavioral features)
+            ML-->>GW: Prod + Shadow scores & SHA-256 metadata
+        end
+        GW->>K: Publish telemetry event (shadow action = Allow)
+    end
 ```
 
 ### Technology Stack
